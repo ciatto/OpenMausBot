@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Parser } from "tar";
+import { x as extractTar } from "tar";
 
 import { BrowserEvidence, EVIDENCE_LIMITS, imageFileName, type StepRecord } from "./browser-evidence.ts";
 
@@ -206,17 +206,21 @@ describe("the browser step store", () => {
     out.on("data", (chunk: Buffer) => chunks.push(chunk));
     await evidence.exportTar("thread-1", out);
     out.end();
-    const files = new Map<string, Buffer>();
-    await new Promise<void>((resolve, reject) => {
-      const parser = new Parser({ onReadEntry: (entry) => {
-        const parts: Buffer[] = [];
-        entry.on("data", (data: Buffer) => parts.push(data));
-        entry.on("end", () => files.set(entry.path, Buffer.concat(parts)));
-      } });
-      parser.on("end", resolve);
-      parser.on("error", reject);
-      parser.end(Buffer.concat(chunks));
-    });
+    const archive = join(evidence.root, "..", "evidence.tar");
+    const extracted = join(evidence.root, "..", "extracted");
+    mkdirSync(extracted);
+    writeFileSync(archive, Buffer.concat(chunks));
+    await extractTar({ file: archive, cwd: extracted, strict: true });
+    const files = new Map(
+      [GEN, GEN2].flatMap((generation) =>
+        readdirSync(join(extracted, generation)).map((name) => [
+          `${generation}/${name}`, readFileSync(join(extracted, generation, name)),
+        ] as const),
+      ),
+    );
+    for (const entry of readdirSync(extracted, { withFileTypes: true })) {
+      if (entry.isFile()) files.set(entry.name, readFileSync(join(extracted, entry.name)));
+    }
     expect([...files.keys()].sort()).toEqual([`${GEN}/${one.image}`, `${GEN2}/${two.image}`, "index.json"].sort());
     expect(files.get(`${GEN}/${one.image}`)!.toString()).toBe("first page");
     const index = JSON.parse(files.get("index.json")!.toString());
