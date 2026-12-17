@@ -9,6 +9,9 @@ const VECTORS = JSON.parse(readFileSync(join(import.meta.dirname, "publish-scrub
 
 for (const vector of VECTORS) {
   vector.input = vector.input
+    .replace("{{anthropic}}", "sk-ant-" + "a".repeat(38))
+    .replace("{{google}}", "AIza" + "b".repeat(35))
+    .replace("{{aws}}", "AKIA" + "C".repeat(16))
     .replace("{{github}}", "ghp_" + "a".repeat(36))
     .replace("{{pat}}", "github_pat_" + "b".repeat(22) + "_" + "c".repeat(59))
     .replace("{{slack}}", ["xoxb", "1".repeat(12), "2".repeat(12), "d".repeat(24)].join("-"))
