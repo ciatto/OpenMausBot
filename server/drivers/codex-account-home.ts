@@ -21,7 +21,15 @@ export function chatgptAccountHome(instanceId: string, dataDir: string = DATA_DI
 }
 
 /** A ChatGPT-plan account on a server whose browser sign-in cannot call back: it signs in with Codex's device code. */
-export function chatgptAccountSignsInByDevice(config: unknown, env: NodeJS.ProcessEnv = process.env): boolean {
-  return (config as { authMode?: unknown } | null | undefined)?.authMode === "chatgpt-plan"
-    && (hostedWorkspaceConfigured(env) || cloudHomeConfigured(env));
+export function chatgptAccountSignsInByDevice(
+  config: unknown,
+  env: NodeJS.ProcessEnv = process.env,
+  instanceId?: string,
+): boolean {
+  if ((config as { authMode?: unknown } | null | undefined)?.authMode !== "chatgpt-plan") return false;
+  if (hostedWorkspaceConfigured(env) || cloudHomeConfigured(env)) return true;
+  // A self-hosted deployment can opt specific additional accounts into remote
+  // sign-in without changing the server's hosting mode or other accounts.
+  return Boolean(instanceId && env.OMB_CODEX_DEVICE_AUTH_INSTANCE_IDS?.split(",")
+    .some((entry) => entry.trim() === instanceId));
 }
